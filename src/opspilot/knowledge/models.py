@@ -25,5 +25,27 @@ class PolicyDocument(BaseModel):
 
     content_hash: str = Field(min_length=64, max_length=64)
 
-    
+class PolicyChunk(BaseModel):
+    chunk_id: str
+    metadata: PolicyMetadata
+    source_hash: str
+    section: str
+
+    chunk_index: int = Field(ge=0)
+    start_char: int = Field(ge=0)
+    end_char: int = Field(ge=0)
+
+    content: str = Field(min_length=1)
+    word_count: int = Field(gt=0)
+
+    @property
+    def embedding_text(self) -> str:
+        return (
+            f"{self.metadata.title}\n"
+            f"{self.section}\n\n"
+            f"{self.content}"
+        )
+
+
+
 
