@@ -1,11 +1,17 @@
 from collections.abc import Generator
 from typing import Annotated
 
+from functools import lru_cache
+
 from fastapi import Depends
 from sqlalchemy.orm import Session
 
 from opspilot.db.database import SessionLocal
 from opspilot.repositories.support_tickets import PostgresSupportTicketRepository, SupportTicketRepositoryProtocol
+
+from opspilot.knowledge.embeddings import EmbeddingModel, LocalEmbeddingModel
+from opspilot.knowledge.retrieval import RetrievalRepository, RetrievalService
+from opspilot.repositories.retrieval import PostgresRetrievalRepository
 
 from opspilot.services.support_tickets import SupportTicketService
 from opspilot.repositories.orders import OrderRepositoryProtocol, PostgresOrderRepository
@@ -13,6 +19,10 @@ from opspilot.services.orders import OrderService
 
 from opspilot.repositories.customers import CustomerRepositoryProtocol, PostgresCustomerRepository
 from opspilot.services.customers import CustomerService
+
+@lru_cache(maxsize=1)
+def get_embedding_model() -> EmbeddingModel:
+    return LocalEmbeddingModel()
 
 def get_db() -> Generator[Session, None, None]:
     with SessionLocal() as session:
@@ -54,6 +64,22 @@ def get_support_ticket_service(
         ),
         order_repository=order_repository,
     )
+
+def get_retrieval_repository(session: Annotated[Session, Depends(get_db)]) -> RetrievalRepository:
+    return PostgresRetrievalRepository(session=session)
+
+def get_retrieval_service(
+    repository: Annotated[
+        RetrievalRepository,
+        Depends(get_retrieval_repository)
+        ],
+    model: Annotated[
+        EmbeddingModel,
+        Depends(get_embedding_model)
+        ]
+    ) -> RetrievalService:
+    return RetrievalService(repository=repository, model=model)
+    
 
 
 
