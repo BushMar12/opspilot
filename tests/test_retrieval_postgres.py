@@ -7,7 +7,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import text
 
-from opspilot.db.database import text
+from opspilot.db.database import SessionLocal
 from opspilot.db.tables import PolicyDocumentRow, PolicyChunkRow
 
 from opspilot.repositories.retrieval import PostgresRetrievalRepository
