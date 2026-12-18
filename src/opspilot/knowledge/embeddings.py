@@ -33,6 +33,9 @@ def validate_vector(vector: list[float], dimensions: int) -> None:
 MODEL_ID = "sentence-transformers/all-MiniLM-L6-v2"
 MODEL_REVISION = "e9a7bebe3474e74e8193da1a05abb5b5291dcb6a"
 
+class EmbeddingInputError(ValueError):
+    pass
+
 class LocalEmbeddingModel:
     model_key = f"{MODEL_ID}@{MODEL_REVISION}:12-normalized"
 
@@ -56,14 +59,14 @@ class LocalEmbeddingModel:
 
         for text in texts:
             if not text.strip():
-                raise ValueError("Cannot embed empty text")
+                raise EmbeddingInputError("Cannot embed empty text")
 
             token_ids = self._model.tokenizer(text, add_special_tokens=True, truncation=False)["input_ids"]
 
             if len(token_ids) > self.max_tokens:
-                raise ValueError(f"Input contains {len(token_ids)} tokens; model limit is {self.max_tokens}")
+                raise EmbeddingInputError(f"Input contains {len(token_ids)} tokens; model limit is {self.max_tokens}")
 
-        vectors = self._model.encode(texts, batch_size=32, normalize_embeddings=True, convert_to_numpy=True, show_progress_bar=False)
+        vectors = self._model.encode(texts, batch_size=128, normalize_embeddings=True, convert_to_numpy=True, show_progress_bar=False)
         result = vectors.tolist()
 
         for vector in result:
