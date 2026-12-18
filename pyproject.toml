@@ -24,6 +24,7 @@ dev = [
 ]
 ai = [
     "sentence-transformers>=5.7,<6",
+    "openai>=2,<4",
 ]
 
 [tool.setuptools.packages.find]

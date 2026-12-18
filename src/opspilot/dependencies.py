@@ -1,3 +1,8 @@
+import os
+
+from datetime import date
+from dotenv import load_dotenv
+
 from collections.abc import Generator
 from typing import Annotated
 
@@ -10,7 +15,10 @@ from opspilot.db.database import SessionLocal
 from opspilot.repositories.support_tickets import PostgresSupportTicketRepository, SupportTicketRepositoryProtocol
 
 from opspilot.knowledge.embeddings import EmbeddingModel, LocalEmbeddingModel
-from opspilot.knowledge.retrieval import RetrievalRepository, RetrievalService
+from opspilot.knowledge.retrieval import RetrievalRepository, RetrievalService, KnowledgeSearchRequest, KnowledgeSearchResponse
+from opspilot.knowledge.generation import GenerationModel, OpenAIGenerationModel
+from opspilot.knowledge.rag import RAGService
+
 from opspilot.repositories.retrieval import PostgresRetrievalRepository
 
 from opspilot.services.support_tickets import SupportTicketService
@@ -79,7 +87,24 @@ def get_retrieval_service(
         ]
     ) -> RetrievalService:
     return RetrievalService(repository=repository, model=model)
-    
 
+class ShortLivedRetriever:
+    def __init__(self, model: EmbeddingModel) -> None:
+        self._model = model
+    
+    def search(self, request: KnowledgeSearchRequest, *, as_of: date | None = None) -> KnowledgeSearchResponse:
+        with SessionLocal() as session:
+            repository = PostgresRetrievalRepository(session=session)
+            service = RetrievalService(repository=repository, model=self._model)
+            return service.search(request, as_of=as_of)
+
+def get_generation_model() -> GenerationModel:
+    load_dotenv()
+
+    return OpenAIGenerationModel(model=os.getenv("OPENAI_MODEL", "gpt-6.1-terra"), api_key=os.getenv("OPENAI_API_KEY"))
+
+def get_rag_service(embedding_model: Annotated[EmbeddingModel, Depends(get_embedding_model)], generation_model: Annotated[GenerationModel, Depends(get_generation_model)]) -> RAGService:
+    retriever = ShortLivedRetriever(model=embedding_model)
+    return RAGService(retriever=retriever, generator=generation_model)
 
 
